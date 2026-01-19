@@ -5,6 +5,9 @@
  */
 
 import { exists } from "@std/fs";
+import { createPublicClient, http, parseEther } from "https://esm.sh/viem@2.21.54";
+import { privateKeyToAccount } from "https://esm.sh/viem@2.21.54/accounts";
+import { gnosisChiado } from "https://esm.sh/viem@2.21.54/chains";
 
 interface Requirement {
   name: string;
@@ -57,6 +60,31 @@ const requirements: Requirement[] = [
       }
     },
     fix: "Start local Hardhat node:\n  deno task hh:node\n  (in a separate terminal)",
+    optional: true,
+  },
+  {
+    name: "Wallet has testnet balance (Gnosis Chiado)",
+    check: async () => {
+      try {
+        const content = await Deno.readTextFile(".env.test");
+        const pkMatch = content.match(/^PRIVATE_KEY=(0x[0-9a-fA-F]{64})/m);
+        if (!pkMatch) return false;
+
+        const account = privateKeyToAccount(pkMatch[1] as `0x${string}`);
+        const client = createPublicClient({
+          chain: gnosisChiado,
+          transport: http("https://rpc.chiadochain.net"),
+        });
+
+        const balance = await client.getBalance({ address: account.address });
+        // Require at least 0.01 xDAI for testnet tests
+        const minBalance = parseEther("0.01");
+        return balance >= minBalance;
+      } catch {
+        return false;
+      }
+    },
+    fix: "Fund your test wallet on Gnosis Chiado testnet:\n  1. Get your address: derive from PRIVATE_KEY in .env.test\n  2. Get testnet tokens from: https://gnosisfaucet.com\n  Minimum required: 0.01 xDAI",
     optional: true,
   },
 ];

@@ -12,6 +12,8 @@ import { privateKeyToAccount } from "@wevm/viem/accounts";
 import { ChainConfig, RPC_URLS } from "../src/lib/blockchain.ts";
 import type { Address } from "@wevm/viem";
 import TOKEN_ABI from "../src/abis/burnable-token.abi.json" with { type: "json" };
+import { beforeAll } from "@std/testing/bdd";
+import { deployTokenFactoryOnLocalhost, fundAccountOnLocalhost, skipIfNoLocalhost } from "./helpers.ts";
 
 // Test configuration - read private key from file or environment
 let TEST_PRIVATE_KEY = Deno.env.get("PRIVATE_KEY")?.trim();
@@ -33,9 +35,21 @@ if (!TEST_PRIVATE_KEY.startsWith("0x") || TEST_PRIVATE_KEY.length !== 66) {
 // Use localhost testnet
 Deno.env.set("CHAIN", "localhost");
 
+beforeAll(async () => {
+  // Fund account on localhost if available
+  await fundAccountOnLocalhost();
+
+  // Deploy TokenFactory on localhost if not already deployed
+  await deployTokenFactoryOnLocalhost();
+});
+
 Deno.test({
   name: "TokenFactory - Same parameters produce same address (deterministic)",
   async fn() {
+    if (!(await skipIfNoLocalhost("TokenFactory deterministic test"))) {
+      return;
+    }
+
     console.log("\n🧪 Testing token address determinism...\n");
 
     const name = "Test Token";
@@ -83,6 +97,10 @@ Deno.test({
 Deno.test({
   name: "TokenFactory - Different names produce different addresses",
   async fn() {
+    if (!(await skipIfNoLocalhost("TokenFactory different names test"))) {
+      return;
+    }
+
     console.log("\n🧪 Testing that different token names produce different addresses...\n");
 
     const symbol = "TEST";
@@ -122,6 +140,10 @@ Deno.test({
 Deno.test({
   name: "TokenFactory - Different symbols produce different addresses",
   async fn() {
+    if (!(await skipIfNoLocalhost("TokenFactory different symbols test"))) {
+      return;
+    }
+
     console.log("\n🧪 Testing that different token symbols produce different addresses...\n");
 
     const name = "Test Token";
@@ -161,6 +183,10 @@ Deno.test({
 Deno.test({
   name: "TokenFactory - Deployer has MINTER_ROLE on deployed token",
   async fn() {
+    if (!(await skipIfNoLocalhost("TokenFactory MINTER_ROLE test"))) {
+      return;
+    }
+
     console.log("\n🧪 Testing that deployer has MINTER_ROLE on deployed token...\n");
 
     const name = "Role Test Token";

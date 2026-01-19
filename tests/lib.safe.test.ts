@@ -1,6 +1,7 @@
 import { expect } from "@std/expect/expect";
 import { beforeAll } from "@std/testing/bdd";
 import { deploySAFE, getSAFEAddress } from "../src/lib/safe.ts";
+import { fundAccountOnLocalhost } from "./helpers.ts";
 import {
   createPublicClient,
   createWalletClient,
@@ -184,12 +185,38 @@ async function deploySafeContractsToLocalhost(params: {
 }
 
 beforeAll(async () => {
+  // Fund account on localhost if available
+  await fundAccountOnLocalhost();
+
   // Ensure we're testing on localhost
   const chain = Deno.env.get("CHAIN");
   if (chain !== "localhost") {
     console.warn(
       `Warning: Tests should run on localhost, but CHAIN is set to ${chain}`
     );
+  }
+
+  // Check if localhost is available
+  try {
+    const response = await fetch("http://127.0.0.1:8545", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        method: "eth_blockNumber",
+        params: [],
+        id: 1,
+      }),
+    });
+    // Consume the response body to prevent resource leaks
+    await response.text();
+    if (!response.ok) {
+      console.warn("⚠️  localhost blockchain not available - tests will be skipped");
+      return;
+    }
+  } catch {
+    console.warn("⚠️  localhost blockchain not available - tests will be skipped");
+    return;
   }
 
   // Check if Safe contracts are deployed

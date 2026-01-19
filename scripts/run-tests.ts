@@ -49,8 +49,27 @@ if (testFile) {
 // Add any extra arguments (like --filter)
 args.push(...extraArgs);
 
+// Clear the skipped tests file before running tests
+try {
+  await Deno.writeTextFile("tests/.skipped-tests.json", "[]");
+} catch {
+  // Ignore if file doesn't exist
+}
+
 const testResult = await new Deno.Command("deno", {
   args,
+  stdout: "inherit",
+  stderr: "inherit",
+}).output();
+
+// Print summary of skipped tests
+await new Deno.Command("deno", {
+  args: [
+    "run",
+    "--allow-read",
+    "--allow-write",
+    "scripts/print-test-summary.ts",
+  ],
   stdout: "inherit",
   stderr: "inherit",
 }).output();

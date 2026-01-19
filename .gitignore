@@ -11,10 +11,10 @@ cache
 /bundle
 
 # Hardhat Build Artifacts
-/artifacts
+hardhat/artifacts
 
 # Hardhat compilation (v2) support directory
-/cache
+hardhat/cache
 
 # Typechain output
 /types
@@ -25,3 +25,4 @@ cache
 .env
 .env.test
 .privatekey
+tests/.skipped-tests.json

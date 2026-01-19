@@ -8,6 +8,17 @@ import {
   burnTokensFrom,
 } from "../src/lib/blockchain.ts";
 import { expect } from "@std/expect/expect";
+import { beforeAll } from "@std/testing/bdd";
+import { privateKeyToAccount } from "@wevm/viem/accounts";
+import { fundAccountOnLocalhost, skipIfNoLocalhost } from "./helpers.ts";
+
+const pk = Deno.env.get("PRIVATE_KEY") as `0x${string}`;
+const deployerAccount = privateKeyToAccount(pk);
+
+beforeAll(async () => {
+  // Fund account on localhost if available
+  await fundAccountOnLocalhost();
+});
 
 Deno.test("should return baseFee", async () => {
   const baseFee = await getBaseFee("celo");
@@ -32,6 +43,10 @@ Deno.test("hasRole", async () => {
 });
 
 Deno.test("deployContract, mintTokens, getBalance", async () => {
+  if (!(await skipIfNoLocalhost("deployContract, mintTokens, getBalance"))) {
+    return;
+  }
+
   const contractAddress = await deployContract(
     "localhost",
     "BurnableToken",
@@ -43,7 +58,7 @@ Deno.test("deployContract, mintTokens, getBalance", async () => {
     "localhost",
     contractAddress,
     MINTER_ROLE,
-    "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266"
+    deployerAccount.address
   );
   console.log(res);
 
@@ -81,6 +96,10 @@ Deno.test("deployContract, mintTokens, getBalance", async () => {
 });
 
 Deno.test("deployContract, fails to mint if not enough ETH", async () => {
+  if (!(await skipIfNoLocalhost("deployContract, fails to mint if not enough ETH"))) {
+    return;
+  }
+
   const contractAddress = await deployContract(
     "localhost",
     "BurnableToken",
@@ -92,7 +111,7 @@ Deno.test("deployContract, fails to mint if not enough ETH", async () => {
     "localhost",
     contractAddress,
     MINTER_ROLE,
-    "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266"
+    deployerAccount.address
   );
   console.log(res);
 

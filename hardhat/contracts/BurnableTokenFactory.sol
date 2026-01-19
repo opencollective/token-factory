@@ -26,10 +26,17 @@ contract BurnableTokenFactory {
         BurnableToken newToken = new BurnableToken{salt: salt}(name, symbol);
         token = address(newToken);
 
-        // Transfer MINTER_ROLE from factory to the actual deployer (msg.sender)
+        // Transfer roles from factory to the actual deployer (msg.sender)
         bytes32 MINTER_ROLE = keccak256("MINTER_ROLE");
+        bytes32 DEFAULT_ADMIN_ROLE = 0x00; // DEFAULT_ADMIN_ROLE is 0x00...
+
+        // Grant roles to the actual deployer
         newToken.grantRole(MINTER_ROLE, msg.sender);
+        newToken.grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
+
+        // Renounce roles from factory
         newToken.renounceRole(MINTER_ROLE, address(this));
+        newToken.renounceRole(DEFAULT_ADMIN_ROLE, address(this));
 
         emit TokenCreated(token, name, symbol, msg.sender);
     }

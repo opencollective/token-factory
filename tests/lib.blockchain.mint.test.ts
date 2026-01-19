@@ -3,10 +3,14 @@ import { burnTokensFrom, deployContract, getBalance, mintTokens } from "../src/l
 import { parseUnits } from "@wevm/viem";
 import { privateKeyToAccount } from "@wevm/viem/accounts";
 import { beforeAll } from "@std/testing/bdd";
+import { fundAccountOnLocalhost, skipIfNoLocalhost } from "./helpers.ts";
 
 const privateKey = Deno.env.get("PRIVATE_KEY")! as `0x${string}`;
 
-beforeAll(async () => {});
+beforeAll(async () => {
+  // Fund account on localhost if available
+  await fundAccountOnLocalhost();
+});
 
 Deno.test(
   {
@@ -16,6 +20,9 @@ Deno.test(
     sanitizeExit: false,
   },
   async () => {
+    if (!(await skipIfNoLocalhost("mintTokens and burnTokens test"))) {
+      return;
+    }
     const tokenAddress = await deployContract(
       "localhost",
       "BurnableToken",

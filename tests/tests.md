@@ -56,8 +56,8 @@
 
 - ✅ getOwners (nested in other tests)
 - ✅ getThreshold (nested in other tests)
-- ❌ Safe v1.3.0 - Prediction matches actual deployment on Gnosis Chiado *(network timeout)*
-- ❌ Safe v1.3.0 - Reuse already deployed Safe instead of redeploying *(network timeout)*
+- ❌ Safe v1.3.0 - Prediction matches actual deployment on Gnosis Chiado _(network timeout)_
+- ❌ Safe v1.3.0 - Reuse already deployed Safe instead of redeploying _(network timeout)_
 - ✅ Safe v1.3.0 - Different users get different addresses
 - ✅ Safe v1.3.0 - Same user always gets same address (deterministic)
 
@@ -85,10 +85,14 @@
 - ✅ Token.getUserAddress() - returns Safe address for provider identifier
 - ✅ Token.mintTo() and getBalance() - mint to Safe address
 - ✅ Token.burnFrom() - burn tokens from Safe
-- ❌ Token.transfer() - transfer between Safe wallets with auto-deploy *(Safe address prediction mismatch)*
+- ❌ Token.transfer() - transfer between Safe wallets with auto-deploy _(Safe address prediction
+  mismatch)_
 - ✅ Token.isDeployed() - checks if Safe wallet is deployed
-- ❌ Token.getSafeOwners() - returns owners of Safe wallet *(Safe not deployed at expected address)*
-- ❌ Token.addMinter() and removeMinter() - manage minter role *(grantRole reverts with internal error)*
+- ❌ Token.getSafeOwners() - returns owners of Safe wallet _(Safe not deployed at expected address)_
+  --> this test shouldn't depend on expected address. Just use the actual address and make sure you
+  can get the owners are the right ones.
+- ❌ Token.addMinter() and removeMinter() - manage minter role _(grantRole reverts with internal
+  error)_ --> this should be fixed.
 - ✅ Token.transfer() - throws error for plain address
 - ✅ Token operations - throws error when token not deployed
 - ✅ Identifier parsing - handles various formats
@@ -98,25 +102,34 @@
 ## Known Issues
 
 ### 1. Safe Address Prediction Mismatch (localhost)
+
 **Affected Tests:** Token.transfer(), Token.getSafeOwners()
 
-**Issue:** On localhost, the predicted Safe address doesn't match the actual deployed address due to Safe version differences. Tokens minted to predicted address become orphaned when Safe is deployed at a different address.
+**Issue:** On localhost, the predicted Safe address doesn't match the actual deployed address due to
+Safe version differences. Tokens minted to predicted address become orphaned when Safe is deployed
+at a different address.
 
-**Workaround:** Deploy Safe before minting tokens, or use production chains where prediction is accurate.
+**Workaround:** Deploy Safe before minting tokens. Make sure it works. Make sure predicted address
+matches. No reason it shouldn't match. Make sure you use the right version for localhost. Stop the
+tests early on if this doesn't work.
 
 ### 2. Token Role Management
+
 **Affected Tests:** Token.addMinter()
 
-**Issue:** `grantRole()` reverts with "Internal error" when trying to grant MINTER_ROLE to a Safe address.
+**Issue:** `grantRole()` reverts with "Internal error" when trying to grant MINTER_ROLE to a Safe
+address.
 
 **Status:** Under investigation - may be related to access control or Safe contract interaction.
 
 ### 3. External Network Tests
+
 **Affected Tests:** Gnosis Chiado tests
 
 **Issue:** Tests timeout when connecting to external networks (expected behavior for CI/CD).
 
-**Workaround:** Run these tests separately with longer timeout or skip in CI.
+**Workaround:** By default, only use the local chain. Create separate tests for different test chain
+(e.g. deno task test:chiado, deno task test:base_sepolia).
 
 ---
 
@@ -140,6 +153,7 @@ deno test -A --env-file=.env.test --filter "mintTokens"
 ## Test Environment Setup
 
 Required environment variables in `.env.test`:
+
 - `PRIVATE_KEY` - Hardhat account #0 private key
 - `BACKUP_PRIVATE_KEY` - Hardhat account #1 private key
 - `CHAIN` - Target blockchain (localhost, celo, base, etc.)
@@ -151,18 +165,21 @@ Required environment variables in `.env.test`:
 ## Test Coverage
 
 ### Blockchain Operations ✅
+
 - Fee estimation
 - Role-based access control
 - Contract deployment
 - Token minting and burning
 
 ### Safe Wallet Operations ⚠️
+
 - Address prediction (deterministic)
 - Safe deployment (CREATE2)
 - Multi-signature operations
 - Cross-chain compatibility
 
 ### Token Operations ⚠️
+
 - ERC20 token deployment (CREATE2)
 - Minting to Safe addresses
 - Burning from Safe addresses
@@ -170,6 +187,7 @@ Required environment variables in `.env.test`:
 - Role management (MINTER_ROLE)
 
 ### Identifier Resolution ✅
+
 - Discord ID → Safe address
 - Email → Safe address
 - Plain Ethereum addresses
