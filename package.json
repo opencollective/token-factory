@@ -1,0 +1,59 @@
+{
+  "name": "@opencollective/token-factory",
+  "version": "0.1.0",
+  "description": "Library to deploy and manage ERC20 tokens for communities on any EVM chain",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "prepublishOnly": "npm run build",
+    "test": "deno test --allow-run --allow-net --allow-env --allow-read --allow-write"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/opencollective/token.git"
+  },
+  "keywords": [
+    "erc20",
+    "token",
+    "ethereum",
+    "blockchain",
+    "web3",
+    "safe",
+    "community",
+    "opencollective"
+  ],
+  "author": "Open Collective",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/opencollective/token/issues"
+  },
+  "homepage": "https://github.com/opencollective/token#readme",
+  "dependencies": {
+    "viem": "^2.39.0",
+    "ethers": "^6.13.5",
+    "@safe-global/api-kit": "^4.0.0",
+    "@safe-global/protocol-kit": "^6.1.1",
+    "@safe-global/types-kit": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

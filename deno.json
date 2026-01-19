@@ -1,0 +1,42 @@
+{
+  "tasks": {
+    "hh:node": "cd hardhat && npx hardhat node",
+    "hh:deploy": "cd hardhat && npx hardhat run scripts/deploy.ts --network localhost",
+    "hh:install": "cd hardhat && npm install",
+    "test:check": "deno run --allow-net --allow-read --allow-env scripts/check-test-requirements.ts",
+    "test": "deno run --allow-all scripts/run-tests.ts",
+    "test:all": "deno run --allow-all scripts/run-tests.ts tests/",
+    "test:blockchain": "deno run --allow-all scripts/run-tests.ts tests/lib.blockchain.test.ts",
+    "test:mint": "deno run --allow-all scripts/run-tests.ts tests/lib.blockchain.mint.test.ts",
+    "test:safe": "deno run --allow-all scripts/run-tests.ts tests/lib.safe.test.ts",
+    "test:token": "deno run --allow-all scripts/run-tests.ts tests/lib.token.test.ts",
+    "test:factory": "deno run --allow-all scripts/run-tests.ts tests/lib.token.factory.test.ts"
+  },
+  "fmt": {
+    "lineWidth": 100,
+    "indentWidth": 2,
+    "useTabs": false,
+    "semiColons": true,
+    "singleQuote": false
+  },
+  "imports": {
+    "@std/assert": "jsr:@std/assert@1",
+    "@std/fs": "jsr:@std/fs@1",
+    "@std/path": "jsr:@std/path@^1.1.2",
+    "@wevm/viem": "jsr:@wevm/viem@^2.37.4",
+    "discord.js": "npm:discord.js@^14.22.1",
+    "@std/expect/expect": "jsr:@std/expect@1/expect",
+    "@std/testing/bdd": "jsr:@std/testing@1/bdd",
+    "@std/testing/mock": "jsr:@std/testing@1/mock",
+    "ethers": "npm:ethers@^6.13.5",
+    "express": "npm:express@^5.1.0",
+    "nostr-tools": "npm:nostr-tools@^2.11.0",
+    "@safe-global/api-kit": "npm:@safe-global/api-kit@^4.0.0",
+    "@safe-global/protocol-kit": "npm:@safe-global/protocol-kit@^6.1.1",
+    "@safe-global/types-kit": "npm:@safe-global/types-kit@3.0.0",
+    "viem": "npm:viem@^2.39.0",
+    "googleapis": "npm:googleapis@^144.0.0",
+    "@cliffy/prompt": "jsr:@cliffy/prompt@^1.0.0-rc.7",
+    "chrono-node": "npm:chrono-node@^2.7.8"
+  }
+}

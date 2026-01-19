@@ -1,0 +1,35 @@
+# Source files (we ship dist instead)
+# src/
+
+# Tests and examples
+tests/
+examples/
+*.test.ts
+*.test.js
+
+# Development files
+.env
+.env.*
+!.env.example
+.DS_Store
+nohup.out
+debug_*.ts
+
+# Build tools and config (keep tsconfig for source maps)
+deno.json
+deno.lock
+hardhat/
+
+# Cache and temp files
+cache/
+.cache/
+*.log
+
+# Git and CI
+.git/
+.github/
+.gitignore
+.claude/
+
+# Documentation that's not needed in the package
+PUBLISHING.md
