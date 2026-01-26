@@ -7,7 +7,9 @@ examples/
 *.test.ts
 *.test.js
 
+
 # Development files
+hardhat
 .env
 .env.*
 !.env.example

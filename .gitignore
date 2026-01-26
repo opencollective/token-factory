@@ -13,7 +13,7 @@ cache
 
 # Hardhat Build Artifacts
 hardhat/artifacts
-
+hardhat/node_modules
 # Hardhat compilation (v2) support directory
 hardhat/cache
 
