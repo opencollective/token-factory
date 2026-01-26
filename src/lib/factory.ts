@@ -29,6 +29,18 @@ const moduleDir = dirname(moduleFilename);
  */
 export class TokenFactory {
   /**
+   * Default factory addresses shipped with the package
+   * These are pre-deployed factories that anyone can use
+   * Deploy new ones with: deno run --allow-all scripts/deploy-factory.ts <chain>
+   */
+  private static readonly DEFAULT_FACTORY_ADDRESSES: Partial<Record<SupportedChain, Address>> = {
+    // Mainnet addresses - deployed by Open Collective
+    gnosis: "0xe187949860a434470f2689bf359cbc548afd14b2",
+    base: "0xe187949860a434470f2689bf359cbc548afd14b2", 
+    // Testnet addresses are auto-deployed, no defaults needed
+  };
+
+  /**
    * Block explorer API endpoints for contract verification
    */
   private static readonly EXPLORER_API_URLS: Record<SupportedChain, string | null> = {
@@ -97,6 +109,13 @@ export class TokenFactory {
       return factoryAddress as Address;
     }
 
+    // Check for default factory address (shipped with the package)
+    const defaultAddress = this.DEFAULT_FACTORY_ADDRESSES[chain];
+    if (defaultAddress && defaultAddress !== "0x") {
+      this.factoryAddressCache[chain] = defaultAddress;
+      return defaultAddress;
+    }
+
     // For testnets and localhost, deploy the factory if not found
     const isTestnet = chain === "gnosis_chiado" || chain === "base_sepolia" || chain === "localhost";
 
@@ -111,7 +130,7 @@ export class TokenFactory {
     throw new Error(
       `BurnableTokenFactory address not configured for ${chain}.\n` +
       `Please set the ${envVarName} environment variable.\n` +
-      `Deploy the factory contract first using: deno run --allow-all examples/deploy-factory.ts`
+      `Deploy the factory contract first using: deno run --allow-all scripts/deploy-factory.ts`
     );
   }
 
@@ -407,6 +426,14 @@ export class TokenFactory {
       // Try to get from environment variable
       const envVarName = `BURNABLE_TOKEN_FACTORY_ADDRESS_${chain.toUpperCase().replace(/-/g, "_")}`;
       factory = getEnv(envVarName) as Address | undefined;
+
+      // Fall back to default factory address
+      if (!factory) {
+        const defaultAddress = this.DEFAULT_FACTORY_ADDRESSES[chain];
+        if (defaultAddress && defaultAddress !== "0x") {
+          factory = defaultAddress;
+        }
+      }
 
       if (!factory) {
         throw new Error(

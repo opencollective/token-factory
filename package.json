@@ -14,8 +14,6 @@
   },
   "files": [
     "dist",
-    "src",
-    "hardhat",
     "README.md",
     "LICENSE"
   ],

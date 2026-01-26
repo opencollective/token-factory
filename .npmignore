@@ -9,7 +9,6 @@ examples/
 
 
 # Development files
-hardhat
 .env
 .env.*
 !.env.example
