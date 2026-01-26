@@ -8,8 +8,8 @@ import {
   parseUnits,
   PublicClient,
   WalletClient,
-} from "@wevm/viem";
-import { privateKeyToAccount } from "@wevm/viem/accounts";
+} from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import {
   burnTokensFrom,
   ChainConfig,
@@ -21,11 +21,11 @@ import {
   revokeRole,
   RPC_URLS,
   SupportedChain,
-} from "./blockchain.ts";
-import { deploySAFE, getSAFEAddress } from "./safe.ts";
-import { executeSafeTransaction } from "./safe-tx.ts";
-import { TokenFactory } from "./factory.ts";
-import { getEnv, loadPrivateKey } from "./utils.ts";
+} from "./blockchain.js";
+import { deploySAFE, getSAFEAddress } from "./safe.js";
+import { executeSafeTransaction } from "./safe-tx.js";
+import { TokenFactory } from "./factory.js";
+import { getEnv, loadPrivateKey } from "./utils.js";
 import ERC20_BURNABLE_ABI from "../abis/erc20-burnable.abi.json" with { type: "json" };
 
 /**

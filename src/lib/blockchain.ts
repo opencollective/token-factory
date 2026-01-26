@@ -5,7 +5,7 @@ import {
   formatUnits,
   http,
   parseUnits,
-} from "@wevm/viem";
+} from "viem";
 import type {
   Abi,
   Account,
@@ -15,15 +15,17 @@ import type {
   TransactionReceipt,
   WalletClient,
   WriteContractParameters,
-} from "@wevm/viem";
+} from "viem";
 
-import { base, baseSepolia, celo, gnosis, gnosisChiado, localhost, polygon } from "@wevm/viem/chains";
-import { privateKeyToAccount } from "@wevm/viem/accounts";
-import { SimulateContractParameters } from "@wevm/viem/actions";
+import { base, baseSepolia, celo, gnosis, gnosisChiado, localhost, polygon } from "viem/chains";
+import { privateKeyToAccount } from "viem/accounts";
+import type { SimulateContractParameters } from "viem/actions";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import ERC20_BURNABLE_ABI from "../abis/erc20-burnable.abi.json" with { type: "json" };
 import accessControlABI from "../abis/IAccessControlUpgradeable.abi.json" with { type: "json" };
-import { readCache, writeCache } from "./cache.ts";
-import { getEnv } from "./utils.ts";
+import { readCache, writeCache } from "./cache.js";
+import { getEnv } from "./utils.js";
 
 export const MINTER_ROLE = "0x9f2df0fed2c77648de5860a4cc508cd0818c85b8b8a1ab4ceeef8d981c8956a6";
 
@@ -73,9 +75,9 @@ export async function deployContract(
     transport: http(RPC_URLS[chainSlug]),
   });
   let contractJSON;
-  const contractFilepath = `hardhat/artifacts/contracts/${contractName}.sol/${contractName}.json`;
+  const contractFilepath = join(process.cwd(), `hardhat/artifacts/contracts/${contractName}.sol/${contractName}.json`);
   try {
-    const contractRawData = await Deno.readTextFile(contractFilepath);
+    const contractRawData = readFileSync(contractFilepath, "utf-8");
     contractJSON = JSON.parse(contractRawData);
   } catch (e) {
     throw new Error(`Failed to parse contract file: ${contractFilepath}`, { cause: e });

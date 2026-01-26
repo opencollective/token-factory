@@ -17,6 +17,14 @@ const CANONICAL = {
 } as const;
 
 function getFlag(name: string): boolean {
+  // Check both argv and environment variables
+  // For argv: --canonical or --canonical=true
+  // For env: DEPLOY_SAFE_CANONICAL=true
+  if (name === "--canonical") {
+    return process.argv.includes(name) ||
+           process.argv.includes("--canonical=true") ||
+           process.env.DEPLOY_SAFE_CANONICAL === "true";
+  }
   return process.argv.includes(name);
 }
 

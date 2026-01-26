@@ -1,6 +1,6 @@
-import { join } from "@std/path";
-import { GuildSettings, RoleSetting } from "../types.ts";
-import { ensureDir } from "@std/fs/ensure-dir";
+import { join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { GuildSettings, RoleSetting } from "../types.js";
 
 type MessageAction = {
   type: "burn" | "mint";
@@ -42,11 +42,6 @@ export function parseMessageContent(
 }
 
 export function getEnv(key: string): string | undefined {
-  try {
-    if (typeof Deno !== "undefined" && Deno.env?.get) return Deno.env.get(key);
-  } catch {
-    // ignore
-  }
   if (typeof process !== "undefined") return process.env[key];
   return undefined;
 }
@@ -56,8 +51,8 @@ export async function loadGuildFile(
   filename: string,
 ): Promise<GuildSettings | null> {
   try {
-    const path = join(Deno.cwd(), "data", guildId, filename);
-    const content = await Deno.readTextFile(path);
+    const path = join(process.cwd(), "data", guildId, filename);
+    const content = await readFile(path, "utf-8");
     return JSON.parse(content);
   } catch (error) {
     console.error(`Error loading guild settings for guild ${guildId}:`, error);
@@ -68,7 +63,18 @@ export async function loadGuildSettings(guildId: string): Promise<GuildSettings 
   return await loadGuildFile(guildId, "settings.json");
 }
 
-// File system helpers
+// File system helpers - ensure directory exists
+async function ensureDir(dirPath: string): Promise<void> {
+  try {
+    await mkdir(dirPath, { recursive: true });
+  } catch (error: any) {
+    // Ignore if directory already exists
+    if (error.code !== 'EEXIST') {
+      throw error;
+    }
+  }
+}
+
 async function getDataPath(guildId: string, filename: string): Promise<string> {
   const dirPath = `./data/${guildId}`;
   await ensureDir(dirPath);
@@ -77,7 +83,7 @@ async function getDataPath(guildId: string, filename: string): Promise<string> {
 
 export async function saveGuildSettings(guildId: string, settings: GuildSettings): Promise<void> {
   const path = await getDataPath(guildId, "settings.json");
-  await Deno.writeTextFile(path, JSON.stringify(settings, null, 2));
+  await writeFile(path, JSON.stringify(settings, null, 2));
 }
 
 export async function loadRoles(guildId: string): Promise<RoleSetting[]> {
@@ -90,7 +96,7 @@ export async function loadRoles(guildId: string): Promise<RoleSetting[]> {
 
 export async function saveRoles(guildId: string, roles: RoleSetting[]): Promise<void> {
   const path = await getDataPath(guildId, "roles.json");
-  await Deno.writeTextFile(path, JSON.stringify(roles, null, 2));
+  await writeFile(path, JSON.stringify(roles, null, 2));
 }
 
 /**
@@ -98,11 +104,11 @@ export async function saveRoles(guildId: string, roles: RoleSetting[]): Promise<
  * @returns Private key as 0x-prefixed hex string
  */
 export async function loadPrivateKey(): Promise<`0x${string}`> {
-  const privateKeyPath = join(Deno.cwd(), ".privatekey");
+  const privateKeyPath = join(process.cwd(), ".privatekey");
 
   try {
     // Try to read existing private key
-    const existingKey = await Deno.readTextFile(privateKeyPath);
+    const existingKey = await readFile(privateKeyPath, "utf-8");
     const trimmedKey = existingKey.trim();
 
     // Validate format
@@ -125,7 +131,7 @@ export async function loadPrivateKey(): Promise<`0x${string}`> {
     .join('')}` as `0x${string}`;
 
   // Save to file
-  await Deno.writeTextFile(privateKeyPath, privateKey);
+  await writeFile(privateKeyPath, privateKey);
   console.log(`Generated new private key and saved to ${privateKeyPath}`);
 
   return privateKey;

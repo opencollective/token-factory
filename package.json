@@ -8,19 +8,27 @@
   "exports": {
     ".": {
       "import": "./dist/index.js",
+      "require": "./dist/index.js",
       "types": "./dist/index.d.ts"
     }
   },
   "files": [
     "dist",
     "src",
+    "hardhat",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
     "build": "tsc",
     "prepublishOnly": "npm run build",
-    "test": "deno test --allow-run --allow-net --allow-env --allow-read --allow-write"
+    "test": "deno test --allow-run --allow-net --allow-env --allow-read --allow-write",
+    "hardhat:install": "cd hardhat && npm install",
+    "hardhat:compile": "cd hardhat && npm run compile",
+    "hardhat:node": "cd hardhat && npm run node",
+    "hardhat:deploy-safe": "cd hardhat && npm run deploy-safe:canonical",
+    "localhost": "npm run hardhat:node",
+    "localhost:setup": "npm run hardhat:compile && npm run hardhat:deploy-safe"
   },
   "repository": {
     "type": "git",

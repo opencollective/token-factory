@@ -5,10 +5,10 @@ import {
   Hash,
   http,
   zeroAddress,
-} from "@wevm/viem";
-import { privateKeyToAccount } from "@wevm/viem/accounts";
-import { ChainConfig, RPC_URLS, SupportedChain } from "./blockchain.ts";
-import { getEnv } from "./utils.ts";
+} from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { ChainConfig, RPC_URLS, SupportedChain } from "./blockchain.js";
+import { getEnv } from "./utils.js";
 
 /**
  * Execute a transaction through a Safe wallet using pre-validated signature
@@ -76,6 +76,39 @@ export async function executeSafeTransaction(
   // v = 1 (indicates pre-validated signature)
   const signature = `0x000000000000000000000000${account.address.slice(2)}000000000000000000000000000000000000000000000000000000000000000001` as `0x${string}`;
 
+  console.log(`Executing Safe transaction from ${safeAddress} to ${to}`);
+  console.log(`  Data: ${data.slice(0, 66)}...`);
+  console.log(`  Signer: ${account.address}`);
+
+  // First, simulate the transaction to check if it will succeed
+  try {
+    const { result } = await publicClient.simulateContract({
+      address: safeAddress,
+      abi: safeABI,
+      functionName: "execTransaction",
+      args: [
+        to,
+        value,
+        data,
+        0, // operation: 0 = CALL, 1 = DELEGATECALL
+        0n, // safeTxGas
+        0n, // baseGas
+        0n, // gasPrice
+        zeroAddress, // gasToken
+        zeroAddress, // refundReceiver
+        signature,
+      ],
+      account: account.address,
+    });
+    console.log(`  Simulation result: ${result}`);
+    if (!result) {
+      throw new Error("Safe transaction simulation returned false - inner call would fail");
+    }
+  } catch (err) {
+    console.error("Safe transaction simulation failed:", err);
+    throw err;
+  }
+
   // Execute transaction through Safe
   const hash = await walletClient.writeContract({
     address: safeAddress,
@@ -96,7 +129,12 @@ export async function executeSafeTransaction(
   });
 
   // Wait for transaction receipt
-  await publicClient.waitForTransactionReceipt({ hash });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash });
+  console.log(`  Transaction mined: ${hash}, status: ${receipt.status}`);
+
+  if (receipt.status === "reverted") {
+    throw new Error(`Safe transaction reverted: ${hash}`);
+  }
 
   return hash;
 }

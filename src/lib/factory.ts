@@ -9,11 +9,18 @@ import {
   keccak256,
   encodeAbiParameters,
   decodeEventLog,
-} from "@wevm/viem";
-import { privateKeyToAccount } from "@wevm/viem/accounts";
-import { ChainConfig, RPC_URLS, SupportedChain } from "./blockchain.ts";
-import { getEnv } from "./utils.ts";
+} from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ChainConfig, RPC_URLS, SupportedChain } from "./blockchain.js";
+import { getEnv } from "./utils.js";
 import FACTORY_ABI from "../abis/burnable-token-factory.abi.json" with { type: "json" };
+
+// Get the directory of this module for finding artifacts
+const moduleFilename = fileURLToPath(import.meta.url);
+const moduleDir = dirname(moduleFilename);
 
 /**
  * TokenFactory - Static class for deploying ERC20 tokens with deterministic addresses
@@ -123,10 +130,14 @@ export class TokenFactory {
     console.log(`Deploying BurnableTokenFactory on ${chain}...`);
 
     // Load BurnableTokenFactory artifact
+    // Try multiple paths: relative to cwd and relative to the module location
     const possiblePaths = [
-      "hardhat/artifacts/contracts/BurnableTokenFactory.sol/BurnableTokenFactory.json",
-      "../../hardhat/artifacts/contracts/BurnableTokenFactory.sol/BurnableTokenFactory.json",
-      "../hardhat/artifacts/contracts/BurnableTokenFactory.sol/BurnableTokenFactory.json",
+      // Relative to cwd
+      join(process.cwd(), "hardhat/artifacts/contracts/BurnableTokenFactory.sol/BurnableTokenFactory.json"),
+      join(process.cwd(), "../../hardhat/artifacts/contracts/BurnableTokenFactory.sol/BurnableTokenFactory.json"),
+      join(process.cwd(), "../hardhat/artifacts/contracts/BurnableTokenFactory.sol/BurnableTokenFactory.json"),
+      // Relative to the module location (token-factory/src/lib -> token-factory/hardhat)
+      join(moduleDir, "../../hardhat/artifacts/contracts/BurnableTokenFactory.sol/BurnableTokenFactory.json"),
     ];
 
     let artifactData: string | null = null;
@@ -134,7 +145,7 @@ export class TokenFactory {
 
     for (const path of possiblePaths) {
       try {
-        artifactData = await Deno.readTextFile(path);
+        artifactData = readFileSync(path, "utf-8");
         break;
       } catch (err) {
         lastError = err as Error;
@@ -200,15 +211,16 @@ export class TokenFactory {
     try {
       // Read contract source code
       const sourcePaths = [
-        "hardhat/contracts/BurnableToken.sol",
-        "../../hardhat/contracts/BurnableToken.sol",
-        "../hardhat/contracts/BurnableToken.sol",
+        join(process.cwd(), "hardhat/contracts/BurnableToken.sol"),
+        join(process.cwd(), "../../hardhat/contracts/BurnableToken.sol"),
+        join(process.cwd(), "../hardhat/contracts/BurnableToken.sol"),
+        join(moduleDir, "../../hardhat/contracts/BurnableToken.sol"),
       ];
 
       let sourceCode: string | null = null;
       for (const path of sourcePaths) {
         try {
-          sourceCode = await Deno.readTextFile(path);
+          sourceCode = readFileSync(path, "utf-8");
           break;
         } catch {
           continue;
@@ -300,7 +312,7 @@ export class TokenFactory {
       body: formData.toString(),
     });
 
-    const result = await response.json();
+    const result = await response.json() as { status: string; result: string };
 
     if (result.status !== "1") {
       throw new Error(result.result || "Verification failed");
@@ -317,7 +329,7 @@ export class TokenFactory {
     // Check status
     const statusUrl = `${apiUrl}?module=contract&action=checkverifystatus&guid=${guid}&apikey=${apiKey}`;
     const statusResponse = await fetch(statusUrl);
-    const statusResult = await statusResponse.json();
+    const statusResult = await statusResponse.json() as { status: string; result: string };
 
     if (statusResult.status === "1") {
       console.log(`   ✅ ${statusResult.result}`);

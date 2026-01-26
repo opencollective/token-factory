@@ -3,7 +3,11 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "postinstall": "node ./scripts/fix-hardhat-bin.mjs"
+    "postinstall": "node ./scripts/fix-hardhat-bin.mjs",
+    "compile": "npx hardhat compile",
+    "node": "npx hardhat node",
+    "deploy-safe": "npx hardhat run scripts/deploy-safe-contracts.ts --network localhost",
+    "deploy-safe:canonical": "DEPLOY_SAFE_CANONICAL=true npx hardhat run scripts/deploy-safe-contracts.ts --network localhost"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ignition": "^3.0.2",

@@ -11,21 +11,36 @@ import {
   parseAbiParameters,
   toHex,
   zeroAddress,
-} from "@wevm/viem";
-import { privateKeyToAccount } from "@wevm/viem/accounts";
-import { getEnv } from "./utils.ts";
-import { ChainConfig, RPC_URLS, SupportedChain } from "./blockchain.ts";
+} from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { getEnv } from "./utils.js";
+import { ChainConfig, RPC_URLS, SupportedChain } from "./blockchain.js";
 
-// Canonical addresses (Safe v1.4.1). These are pre-deployed on many production networks.
-const DEFAULT_SAFE_PROXY_FACTORY_ADDRESS =
-  "0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67" as Address;
-const DEFAULT_SAFE_SINGLETON_ADDRESS =
-  "0x41675C099F32341bf84BFc5382aF534df5C7461a" as Address;
-const DEFAULT_FALLBACK_HANDLER_ADDRESS =
-  "0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99" as Address;
+// Safe contract addresses by version
+// These are canonical addresses deployed across multiple chains
+// See: https://github.com/safe-global/safe-deployments
+const SAFE_ADDRESSES_BY_VERSION: Record<string, {
+  proxyFactory: Address;
+  singleton: Address;
+  fallbackHandler: Address;
+}> = {
+  "1.3.0": {
+    proxyFactory: "0xa6B71E26C5e0845f74c812102Ca7114b6a896AB2" as Address,
+    singleton: "0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552" as Address,
+    fallbackHandler: "0xf48f2B2d2a534e402487b3ee7C18c33Aec0Fe5e4" as Address,
+  },
+  "1.4.1": {
+    proxyFactory: "0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67" as Address,
+    singleton: "0x41675C099F32341bf84BFc5382aF534df5C7461a" as Address,
+    fallbackHandler: "0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99" as Address,
+  },
+};
 
-// Safe version detection by chain
-// Different chains may have different Safe versions deployed
+// Default to v1.4.1 for backwards compatibility
+const DEFAULT_SAFE_VERSION = "1.4.1";
+
+// Safe version by chain
+// Different chains have different Safe versions deployed
 const SAFE_VERSIONS_BY_CHAIN: Record<SupportedChain, string> = {
   gnosis_chiado: "1.3.0",
   gnosis: "1.3.0",
@@ -138,45 +153,56 @@ function getSafeProxyFactoryABI(chain: SupportedChain) {
   return SAFE_PROXY_FACTORY_ABIS[version as keyof typeof SAFE_PROXY_FACTORY_ABIS] || SAFE_PROXY_FACTORY_ABIS["1.4.1"];
 }
 
-function getSafeAddresses(): {
+function getSafeAddresses(chain?: SupportedChain): {
   proxyFactory: Address;
   singleton: Address;
   fallbackHandler: Address;
 } {
   // Allow overrides for localhost/testing where Safe contracts are deployed at non-canonical addresses.
-  const proxyFactory =
-    (getEnv("SAFE_PROXY_FACTORY_ADDRESS") as Address | undefined) ??
-    DEFAULT_SAFE_PROXY_FACTORY_ADDRESS;
-  const singleton =
-    (getEnv("SAFE_SINGLETON_ADDRESS") as Address | undefined) ??
-    DEFAULT_SAFE_SINGLETON_ADDRESS;
-  const fallbackHandler =
-    (getEnv("SAFE_FALLBACK_HANDLER_ADDRESS") as Address | undefined) ??
-    DEFAULT_FALLBACK_HANDLER_ADDRESS;
+  const envProxyFactory = getEnv("SAFE_PROXY_FACTORY_ADDRESS") as Address | undefined;
+  const envSingleton = getEnv("SAFE_SINGLETON_ADDRESS") as Address | undefined;
+  const envFallbackHandler = getEnv("SAFE_FALLBACK_HANDLER_ADDRESS") as Address | undefined;
 
-  return { proxyFactory, singleton, fallbackHandler };
+  // If all env vars are set, use them (for custom deployments)
+  if (envProxyFactory && envSingleton && envFallbackHandler) {
+    return {
+      proxyFactory: envProxyFactory,
+      singleton: envSingleton,
+      fallbackHandler: envFallbackHandler,
+    };
+  }
+
+  // Get version for this chain
+  const version = chain
+    ? SAFE_VERSIONS_BY_CHAIN[chain]
+    : DEFAULT_SAFE_VERSION;
+
+  const addresses = SAFE_ADDRESSES_BY_VERSION[version] || SAFE_ADDRESSES_BY_VERSION[DEFAULT_SAFE_VERSION];
+
+  return {
+    proxyFactory: envProxyFactory ?? addresses.proxyFactory,
+    singleton: envSingleton ?? addresses.singleton,
+    fallbackHandler: envFallbackHandler ?? addresses.fallbackHandler,
+  };
 }
 
 /**
  * Get the addresses of the Safe owners from environment variables
  */
-function getAccountsFromEnv(): { primary: Address; backup: Address } {
+function getAccountsFromEnv(): { primary: Address; backup?: Address } {
   const pk = getEnv("PRIVATE_KEY") as `0x${string}` | undefined;
   const backupPk = getEnv("BACKUP_PRIVATE_KEY") as `0x${string}` | undefined;
 
   if (!pk) {
     throw new Error("PRIVATE_KEY environment variable is not set");
   }
-  if (!backupPk) {
-    throw new Error("BACKUP_PRIVATE_KEY environment variable is not set");
-  }
 
   const primaryAccount = privateKeyToAccount(pk);
-  const backupAccount = privateKeyToAccount(backupPk);
+  const backupAccount = backupPk ? privateKeyToAccount(backupPk) : undefined;
 
   return {
     primary: primaryAccount.address,
-    backup: backupAccount.address,
+    backup: backupAccount?.address,
   };
 }
 
@@ -194,8 +220,8 @@ function generateSaltNonce(provider: string, providerUserId: string): bigint {
  * Encode Safe setup data
  * This calls the Safe's setup function with the specified parameters
  */
-function encodeSafeSetup(owners: Address[], threshold: number): `0x${string}` {
-  const { fallbackHandler } = getSafeAddresses();
+function encodeSafeSetup(owners: Address[], threshold: number, chain?: SupportedChain): `0x${string}` {
+  const { fallbackHandler } = getSafeAddresses(chain);
   // Safe setup function: setup(address[],uint256,address,bytes,address,address,uint256,address)
   // Function selector: 0xb63e800d
 
@@ -220,6 +246,16 @@ function encodeSafeSetup(owners: Address[], threshold: number): `0x${string}` {
   return (setupSelector + setupData.slice(2)) as `0x${string}`;
 }
 
+// Safe Proxy bytecode by version
+// These are the creation bytecodes used for CREATE2 address prediction
+// The bytecode is version-specific and includes the constructor
+const SAFE_PROXY_BYTECODE: Record<string, `0x${string}`> = {
+  // Safe v1.3.0 proxy bytecode (GnosisSafeProxy.sol)
+  "1.3.0": "0x608060405234801561001057600080fd5b506040516101e63803806101e68339818101604052602081101561003357600080fd5b8101908080519060200190929190505050600073ffffffffffffffffffffffffffffffffffffffff168173ffffffffffffffffffffffffffffffffffffffff1614156100ca576040517f08c379a00000000000000000000000000000000000000000000000000000000081526004018080602001828103825260228152602001806101c46022913960400191505060405180910390fd5b806000806101000a81548173ffffffffffffffffffffffffffffffffffffffff021916908373ffffffffffffffffffffffffffffffffffffffff1602179055505060ab806101196000396000f3fe608060405273ffffffffffffffffffffffffffffffffffffffff600054167fa619486e0000000000000000000000000000000000000000000000000000000060003514156050578060005260206000f35b3660008037600080366000845af43d6000803e60008114156070573d6000fd5b3d6000f3fea2646970667358221220d1429297349653a4918076d650332de1a1068c5f3e07c5c82360c277770b955264736f6c63430007060033496e76616c69642073696e676c65746f6e20616464726573732070726f7669646564",
+  // Safe v1.4.1 proxy bytecode (SafeProxy.sol)
+  "1.4.1": "0x608060405234801561001057600080fd5b506040516101e63803806101e68339818101604052602081101561003357600080fd5b8101908080519060200190929190505050600073ffffffffffffffffffffffffffffffffffffffff168173ffffffffffffffffffffffffffffffffffffffff1614156100ca576040517f08c379a00000000000000000000000000000000000000000000000000000000081526004018080602001828103825260228152602001806101c46022913960400191505060405180910390fd5b806000806101000a81548173ffffffffffffffffffffffffffffffffffffffff021916908373ffffffffffffffffffffffffffffffffffffffff1602179055505060ab806101196000396000f3fe608060405273ffffffffffffffffffffffffffffffffffffffff600054167fa619486e0000000000000000000000000000000000000000000000000000000060003514156050578060005260206000f35b3660008037600080366000845af43d6000803e60008114156070573d6000fd5b3d6000f3fea264697066735822122003d1488ee65e08fa41e58e888a9865554c535f2c77126a82cb4c0f917f31441364736f6c63430007060033496e76616c69642073696e676c65746f6e20616464726573732070726f7669646564",
+};
+
 /**
  * Calculate the counterfactual Safe address using CREATE2
  * This predicts where the Safe will be deployed without actually deploying it
@@ -227,11 +263,14 @@ function encodeSafeSetup(owners: Address[], threshold: number): `0x${string}` {
 function predictSafeAddress(
   owners: Address[],
   threshold: number,
-  saltNonce: bigint
+  saltNonce: bigint,
+  chain?: SupportedChain
 ): Address {
-  const { proxyFactory, singleton } = getSafeAddresses();
+  const { proxyFactory, singleton } = getSafeAddresses(chain);
+  const version = chain ? SAFE_VERSIONS_BY_CHAIN[chain] : DEFAULT_SAFE_VERSION;
+
   // Encode the initializer (Safe setup call)
-  const initializer = encodeSafeSetup(owners, threshold);
+  const initializer = encodeSafeSetup(owners, threshold, chain);
   const initializerHash = keccak256(initializer);
 
   // Calculate the salt for CREATE2
@@ -245,16 +284,13 @@ function predictSafeAddress(
   // - The salt calculated above
 
   // The deployment bytecode includes the constructor that sets the singleton address
-  // IMPORTANT: This is the FULL bytecode from type(SafeProxy).creationCode (486 bytes)
+  // IMPORTANT: This is the FULL bytecode from type(SafeProxy).creationCode
   // which includes: creation code + runtime code + metadata
   // This matches what Solidity's type(Contract).creationCode returns
-  // Updated for Safe v1.4.1 - extracted from SafeProxy.sol artifact
+  const proxyBytecode = SAFE_PROXY_BYTECODE[version] || SAFE_PROXY_BYTECODE[DEFAULT_SAFE_VERSION];
   const deploymentBytecode = encodePacked(
     ["bytes", "uint256"],
-    [
-      "0x608060405234801561001057600080fd5b506040516101e63803806101e68339818101604052602081101561003357600080fd5b8101908080519060200190929190505050600073ffffffffffffffffffffffffffffffffffffffff168173ffffffffffffffffffffffffffffffffffffffff1614156100ca576040517f08c379a00000000000000000000000000000000000000000000000000000000081526004018080602001828103825260228152602001806101c46022913960400191505060405180910390fd5b806000806101000a81548173ffffffffffffffffffffffffffffffffffffffff021916908373ffffffffffffffffffffffffffffffffffffffff1602179055505060ab806101196000396000f3fe608060405273ffffffffffffffffffffffffffffffffffffffff600054167fa619486e0000000000000000000000000000000000000000000000000000000060003514156050578060005260206000f35b3660008037600080366000845af43d6000803e60008114156070573d6000fd5b3d6000f3fea264697066735822122003d1488ee65e08fa41e58e888a9865554c535f2c77126a82cb4c0f917f31441364736f6c63430007060033496e76616c69642073696e676c65746f6e20616464726573732070726f7669646564" as `0x${string}`,
-      BigInt(singleton),
-    ]
+    [proxyBytecode, BigInt(singleton)]
   );
 
   const bytecodeHash = keccak256(deploymentBytecode);
@@ -295,18 +331,18 @@ export function getSAFEAddress(
   const accounts = getAccountsFromEnv();
   const saltNonce = generateSaltNonce(provider, providerUserId);
 
-  // Handle case where primary and backup keys are the same
+  // Handle case where backup key is not set or is the same as primary
   // (Safe doesn't allow duplicate owners)
   // This logic MUST match deploySAFE() to ensure prediction matches actual deployment
-  const owners = accounts.primary.toLowerCase() === accounts.backup.toLowerCase()
-    ? [accounts.primary] // Single owner if both keys are the same
+  const owners = !accounts.backup || accounts.primary.toLowerCase() === accounts.backup.toLowerCase()
+    ? [accounts.primary] // Single owner if backup not set or both keys are the same
     : [accounts.primary, accounts.backup].sort((a, b) =>
         a.toLowerCase().localeCompare(b.toLowerCase())
       );
   const threshold = 1;
 
-  // Predict the Safe address
-  const predictedAddress = predictSafeAddress(owners, threshold, saltNonce);
+  // Predict the Safe address (pass chain for correct contract addresses)
+  const predictedAddress = predictSafeAddress(owners, threshold, saltNonce, chainSlug);
 
   return predictedAddress;
 }
@@ -324,7 +360,7 @@ export async function deploySAFE(
   chainSlug?: SupportedChain
 ): Promise<Address> {
   const chain = (chainSlug || getEnv("CHAIN") || "localhost") as SupportedChain;
-  const { proxyFactory, singleton } = getSafeAddresses();
+  const { proxyFactory, singleton } = getSafeAddresses(chain);
 
   const publicClient = createPublicClient({
     chain: ChainConfig[chain],
@@ -387,15 +423,15 @@ export async function deploySAFE(
   const accounts = getAccountsFromEnv();
   const saltNonce = generateSaltNonce(provider, providerUserId);
 
-  // Handle case where primary and backup keys are the same
+  // Handle case where backup key is not set or is the same as primary
   // (Safe doesn't allow duplicate owners)
-  const owners = accounts.primary.toLowerCase() === accounts.backup.toLowerCase()
-    ? [accounts.primary] // Single owner if both keys are the same
+  const owners = !accounts.backup || accounts.primary.toLowerCase() === accounts.backup.toLowerCase()
+    ? [accounts.primary] // Single owner if backup not set or both keys are the same
     : [accounts.primary, accounts.backup].sort((a, b) =>
         a.toLowerCase().localeCompare(b.toLowerCase())
       );
   const threshold = 1;
-  const initializer = encodeSafeSetup(owners, threshold);
+  const initializer = encodeSafeSetup(owners, threshold, chain);
 
   // Get version-specific ABI for this chain
   const proxyFactoryABI = getSafeProxyFactoryABI(chain);
@@ -489,7 +525,7 @@ export async function deploySAFE(
             }) as Address[];
 
             // Check if owners match what we expect
-            const expectedOwners = accounts.primary.toLowerCase() === accounts.backup.toLowerCase()
+            const expectedOwners = !accounts.backup || accounts.primary.toLowerCase() === accounts.backup.toLowerCase()
               ? [accounts.primary]
               : [accounts.primary, accounts.backup].sort((a, b) =>
                   a.toLowerCase().localeCompare(b.toLowerCase())
